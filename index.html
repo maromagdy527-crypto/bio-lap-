@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BioLab Error Checker</title>
+<style>
+  body { font-family: Arial; background:#eef7f1; text-align:center; margin:0; padding:20px; }
+  h1 { color:#1b5e3b; }
+  button { padding:10px 18px; margin:5px; border:none; border-radius:8px;
+           background:#2e8b57; color:white; font-size:16px; cursor:pointer; }
+  button.clear { background:#888; }
+  .box { background:white; max-width:380px; margin:20px auto; padding:20px; border-radius:12px; }
+  input { display:block; width:90%; margin:8px auto; padding:8px; }
+  .row { display:flex; width:90%; margin:8px auto; gap:6px; }
+  .row input { width:auto; flex:1; margin:0; }
+  select { padding:8px; }
+  .error { color:red; }
+  .result { color:green; font-weight:bold; }
+</style>
+</head>
+<body>
+  <h1>BioLab Error Checker</h1>
+  <p>Check your lab calculations and avoid input mistakes.</p>
+
+  <button onclick="show('dilution')">Dilution</button>
+  <button onclick="show('molarity')">Molarity</button>
+  <button onclick="show('mass')">Mass</button>
+
+  <!-- ========== Dilution ========== -->
+  <div id="dilution" class="box">
+    <h3>Dilution (C1V1 = C2V2)</h3>
+    <p>Leave the ONE box you want to calculate empty.</p>
+    <input id="c1" placeholder="C1: Initial concentration (M)">
+    <div class="row">
+      <input id="v1" placeholder="V1: Initial volume">
+      <select id="u1"><option value="1">mL</option><option value="1000">L</option></select>
+    </div>
+    <input id="c2" placeholder="C2: Final concentration (M)">
+    <div class="row">
+      <input id="v2" placeholder="V2: Final volume">
+      <select id="u2"><option value="1">mL</option><option value="1000">L</option></select>
+    </div>
+    <button onclick="calcDilution()">Calculate</button>
+    <button class="clear" onclick="clearFields(['c1','v1','c2','v2'],'dilOut')">Clear</button>
+    <p id="dilOut"></p>
+  </div>
+
+  <!-- ========== Molarity ========== -->
+  <div id="molarity" class="box" style="display:none">
+    <h3>Molarity (M = g / (MW × L))</h3>
+    <input id="mol_g" placeholder="Mass of solute (g)">
+    <input id="mol_mw" placeholder="Molar mass (g/mol)">
+    <div class="row">
+      <input id="mol_v" placeholder="Solution volume">
+      <select id="mol_u"><option value="1">L</option><option value="1000">mL</option></select>
+    </div>
+    <button onclick="calcMolarity()">Calculate Molarity</button>
+    <button class="clear" onclick="clearFields(['mol_g','mol_mw','mol_v'],'molOut')">Clear</button>
+    <p id="molOut"></p>
+  </div>
+
+  <!-- ========== Mass ========== -->
+  <div id="mass" class="box" style="display:none">
+    <h3>Mass (m = M × L × MW)</h3>
+    <input id="mass_m" placeholder="Desired molarity (M)">
+    <div class="row">
+      <input id="mass_v" placeholder="Desired volume">
+      <select id="mass_u"><option value="1">L</option><option value="1000">mL</option></select>
+    </div>
+    <input id="mass_mw" placeholder="Molar mass (g/mol)">
+    <button onclick="calcMass()">Calculate Mass</button>
+    <button class="clear" onclick="clearFields(['mass_m','mass_v','mass_mw'],'massOut')">Clear</button>
+    <p id="massOut"></p>
+  </div>
+
+<script>
+const sections = ['dilution', 'molarity', 'mass'];
+
+function show(id) {
+  sections.forEach(s => {
+    document.getElementById(s).style.display = (s === id) ? 'block' : 'none';
+  });
+}
+
+function clearFields(ids, outId) {
+  ids.forEach(id => document.getElementById(id).value = "");
+  document.getElementById(outId).textContent = "";
+}
+
+// ===== Input Checker =====
+function checkInput(value, name) {
+  if (value.trim() === "") return name + " is empty. Please fill it.";
+  if (isNaN(value))        return name + " must be a number.";
+  if (Number(value) <= 0)  return name + " must be greater than zero.";
+  return "";
+}
+
+function showError(out, msg) { out.className = 'error'; out.textContent = msg; }
+function showResult(out, msg) { out.className = 'result'; out.textContent = "Result: " + msg; }
+
+// ===== Dilution =====
+function calcDilution() {
+  const out = document.getElementById('dilOut');
+  const names = ['C1', 'V1', 'C2', 'V2'];
+  const vals = ['c1', 'v1', 'c2', 'v2'].map(id => document.getElementById(id).value);
+
+  const empty = vals.filter(v => v.trim() === "").length;
+  if (empty !== 1) { showError(out, "Leave exactly ONE field empty to calculate it."); return; }
+
+  for (let i = 0; i < 4; i++) {
+    if (vals[i].trim() !== "") {
+      const err = checkInput(vals[i], names[i]);
+      if (err) { showError(out, err); return; }
+    }
+  }
+
+  let [c1, v1, c2, v2] = vals.map(Number);
+  v1 = v1 * Number(document.getElementById('u1').value);   // to mL
+  v2 = v2 * Number(document.getElementById('u2').value);   // to mL
+
+  if (vals[0] !== "" && vals[2] !== "" && c2 > c1) {
+    showError(out, "C2 must be less than C1 in a dilution."); return;
+  }
+  if (vals[1] !== "" && vals[3] !== "" && v1 > v2) {
+    showError(out, "V1 must be less than V2 in a dilution."); return;
+  }
+
+  let result;
+  if (vals[0] === "") result = (c2 * v2 / v1).toFixed(2) + " M (C1)";
+  if (vals[1] === "") result = (c2 * v2 / c1).toFixed(2) + " mL (V1)";
+  if (vals[2] === "") result = (c1 * v1 / v2).toFixed(2) + " M (C2)";
+  if (vals[3] === "") result = (c1 * v1 / c2).toFixed(2) + " mL (V2)";
+  showResult(out, result);
+}
+
+// ===== Molarity =====
+function calcMolarity() {
+  const out = document.getElementById('molOut');
+  const names = ['Mass', 'Molar mass', 'Volume'];
+  const vals = ['mol_g', 'mol_mw', 'mol_v'].map(id => document.getElementById(id).value);
+
+  for (let i = 0; i < 3; i++) {
+    const err = checkInput(vals[i], names[i]);
+    if (err) { showError(out, err); return; }
+  }
+
+  const [g, mw, v] = vals.map(Number);
+  const liters = v / Number(document.getElementById('mol_u').value);  // to L
+  const molarity = g / (mw * liters);
+  showResult(out, molarity.toFixed(4) + " M");
+}
+
+// ===== Mass =====
+function calcMass() {
+  const out = document.getElementById('massOut');
+  const names = ['Molarity', 'Volume', 'Molar mass'];
+  const vals = ['mass_m', 'mass_v', 'mass_mw'].map(id => document.getElementById(id).value);
+
+  for (let i = 0; i < 3; i++) {
+    const err = checkInput(vals[i], names[i]);
+    if (err) { showError(out, err); return; }
+  }
+
+  const [m, v, mw] = vals.map(Number);
+  const liters = v / Number(document.getElementById('mass_u').value);  // to L
+  const grams = m * liters * mw;
+  showResult(out, grams.toFixed(3) + " g");
+}
+</script>
+</body>
+</html>
